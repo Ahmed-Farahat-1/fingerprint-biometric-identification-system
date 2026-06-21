@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biometric Fingerprint AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --container-bg: #151a28;
+            --accent-primary: #00e5ff;
+            --accent-secondary: #0077ff;
+            --text-main: #ffffff;
+            --text-muted: #8b949e;
+            --success: #00ffaa;
+            --border: #2d3748;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Outfit', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container {
+            background: var(--container-bg);
+            padding: 40px;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            margin-bottom: 30px;
+            font-weight: 300;
+        }
+
+        .drop-zone {
+            border: 2px dashed var(--accent-secondary);
+            border-radius: 16px;
+            padding: 50px 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(0, 119, 255, 0.05);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .drop-zone:hover, .drop-zone.dragover {
+            background: rgba(0, 119, 255, 0.1);
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 20px rgba(0, 229, 255, 0.2);
+        }
+
+        .drop-zone img {
+            max-width: 150px;
+            max-height: 150px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            border: 1px solid var(--accent-primary);
+        }
+
+        .icon {
+            font-size: 4rem;
+            margin-bottom: 15px;
+            color: var(--accent-secondary);
+        }
+
+        .drop-text {
+            font-weight: 500;
+            font-size: 1.2rem;
+            color: var(--text-main);
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .result-box {
+            margin-top: 30px;
+            background: #000;
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .result-label {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 5px;
+        }
+
+        .result-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--success);
+        }
+
+        .confidence {
+            margin-top: 10px;
+            font-size: 1rem;
+            color: var(--accent-primary);
+            font-weight: 300;
+        }
+
+        .loader {
+            display: none;
+            margin: 30px auto 0;
+            border: 3px solid rgba(0, 229, 255, 0.1);
+            border-top: 3px solid var(--accent-primary);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Biometric Identifier</h1>
+    <p class="subtitle">Upload a fingerprint image to authenticate</p>
+
+    <div class="drop-zone" id="dropZone">
+        <div class="icon">🖩</div>
+        <div class="drop-text" id="dropText">Drag & Drop or Click to Scan</div>
+        <p style="color: #8b949e; font-size: 0.9rem; margin-top: 5px;">Supports BMP, PNG, JPG</p>
+        <img id="previewImage" alt="Preview">
+        <input type="file" id="fileInput" class="file-input" accept="image/*">
+    </div>
+
+    <div class="loader" id="loader"></div>
+
+    <div class="result-box" id="resultBox">
+        <div class="result-label">Identified Signature</div>
+        <div class="result-value" id="resultValue">--</div>
+        <div class="confidence" id="confidenceValue">Confidence: --%</div>
+    </div>
+</div>
+
+<script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const previewImage = document.getElementById('previewImage');
+    const dropText = document.getElementById('dropText');
+    const icon = document.querySelector('.icon');
+    const resultBox = document.getElementById('resultBox');
+    const resultValue = document.getElementById('resultValue');
+    const confidenceValue = document.getElementById('confidenceValue');
+    const loader = document.getElementById('loader');
+
+    // Click to open file dialog
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    // Drag events
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, preventDefaults, false);
+    });
+
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropZone.addEventListener(eventName, () => dropZone.classList.add('dragover'), false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, () => dropZone.classList.remove('dragover'), false);
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        let dt = e.dataTransfer;
+        let files = dt.files;
+        if (files.length > 0) handleFile(files[0]);
+    });
+
+    fileInput.addEventListener('change', function() {
+        if (this.files.length > 0) handleFile(this.files[0]);
+    });
+
+    function handleFile(file) {
+        if (!file.type.startsWith('image/')) {
+            alert('Please upload an image file.');
+            return;
+        }
+
+        // Show preview
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            previewImage.src = e.target.result;
+            previewImage.style.display = 'inline-block';
+            dropText.style.display = 'none';
+            icon.style.display = 'none';
+        }
+        reader.readAsDataURL(file);
+
+        // Upload and Predict
+        uploadImage(file);
+    }
+
+    async function uploadImage(file) {
+        resultBox.style.display = 'none';
+        loader.style.display = 'block';
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const response = await fetch('/predict', {
+                method: 'POST',
+                body: formData
+            });
+            
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.detail || 'Prediction failed');
+            }
+            
+            const data = await response.json();
+            
+            resultValue.textContent = data.prediction;
+            confidenceValue.textContent = `Confidence: ${data.confidence}%`;
+            
+            loader.style.display = 'none';
+            resultBox.style.display = 'block';
+
+        } catch (error) {
+            loader.style.display = 'none';
+            alert('Error: ' + error.message);
+        }
+    }
+</script>
+
+</body>
+</html>
